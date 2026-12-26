@@ -92,6 +92,7 @@ Everything else triggers biometric unlock if the vault is locked.
 | `BWBIO_VERBOSE` | Set to `true` for verbose logging |
 | `BWBIO_DEBUG` | Set to `true` for raw IPC message dumps |
 | `BWBIO_IPC_SOCKET_PATH` | Override the IPC socket path (advanced) |
+| `BWBIO_IPC_PROTOCOL` | `auto` (default) tries the SDK IPC protocol used by Desktop 2026.11+ and falls back to the legacy one; `sdk` or `legacy` forces one |
 
 ## Troubleshooting
 
@@ -125,7 +126,7 @@ The IPC protocol is the same across platforms. If you try Linux, please [open an
 
 ## Supply chain trust
 
-- **Zero runtime dependencies** — only Node.js built-in modules, nothing from npm at runtime
+- **Minimal runtime dependencies** — Node.js built-ins plus `@bitwarden/sdk-internal`, loaded only for the SDK IPC protocol that Desktop 2026.11+ requires
 - Every push to `main` is automatically built and published via [semantic-release](https://github.com/semantic-release/semantic-release), with [npm provenance](https://docs.npmjs.com/generating-provenance-statements) enabled
 - No human runs `npm publish` — releases come directly from GitHub Actions
 - Each package on npm links back to the exact source commit and CI run that produced it

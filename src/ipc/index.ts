@@ -4,3 +4,4 @@ export {
   BiometricsStatus,
   NativeMessagingClient,
 } from "./native-messaging-client";
+export { SdkBiometricsStatus, SdkIpcClient } from "./sdk-ipc-client";

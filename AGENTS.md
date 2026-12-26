@@ -4,7 +4,7 @@
 
 A CLI wrapper (`bwbio`) for the official Bitwarden CLI (`bw`) that adds biometric unlock via the Bitwarden Desktop app. Communicates with the Desktop app over IPC using the same native messaging protocol as the browser extension.
 
-Zero runtime dependencies — pure Node.js built-ins only.
+One runtime dependency: `@bitwarden/sdk-internal`, pinned to the version Bitwarden Desktop ships, for the SDK IPC protocol (Desktop 2026.11+). Everything else uses Node.js built-ins.
 
 ## Commands
 
@@ -28,7 +28,9 @@ npm test -- -t "returns a stable word phrase"
 
 **Decision flow** (`src/main.ts`): Mirrors `--quiet`/`--nointeraction` to env vars → skip biometric if `BW_SESSION` set, `BW_NOINTERACTION`, or passthrough command → attempt biometric unlock → fall back to `bw` on failure.
 
-**IPC protocol** (`src/ipc/`): RSA key exchange → AES-256-CBC + HMAC-SHA256 encrypted channel over Unix socket (macOS/Linux) or named pipe (Windows). Must match Bitwarden Desktop exactly — changes here risk breaking compatibility.
+**SDK IPC protocol** (`src/ipc/sdk-ipc-client.ts`): Desktop 2026.11+ only answers biometric RPCs sent through the SDK `IpcClient` (`bitwarden-ipc-message` frames to `DesktopRenderer`). Tried first; falls back to the legacy protocol.
+
+**Legacy IPC protocol** (`src/ipc/`): RSA key exchange → AES-256-CBC + HMAC-SHA256 encrypted channel over Unix socket (macOS/Linux) or named pipe (Windows). Must match Bitwarden Desktop exactly — changes here risk breaking compatibility.
 
 **Session storage** (`src/session-storage.ts`): Encrypts user key with a generated session key using Bitwarden's encryption type 2 format, stores in CLI's `data.json`.
 
