@@ -80,6 +80,36 @@ function encryptWithSessionKey(data: Uint8Array, sessionKey: string): string {
 }
 
 /**
+ * Whether `value` is type 2 encrypted data authenticated by `sessionKey`.
+ */
+export function isEncryptedWithSessionKey(
+  value: unknown,
+  sessionKey: string,
+): boolean {
+  if (typeof value !== "string") {
+    return false;
+  }
+  const keyBytes = Buffer.from(sessionKey, "base64");
+  const bytes = Buffer.from(value, "base64");
+  if (
+    keyBytes.length !== 64 ||
+    bytes.length < 1 + 16 + 32 ||
+    bytes.readUInt8(0) !== ENCRYPTION_TYPE
+  ) {
+    return false;
+  }
+  const iv = bytes.subarray(1, 17);
+  const mac = bytes.subarray(17, 49);
+  const encrypted = bytes.subarray(49);
+  const expected = crypto
+    .createHmac("sha256", keyBytes.subarray(32, 64))
+    .update(iv)
+    .update(encrypted)
+    .digest();
+  return crypto.timingSafeEqual(mac, expected);
+}
+
+/**
  * Read the CLI's data.json file.
  */
 function readCliData(): Record<string, unknown> {
@@ -153,10 +183,21 @@ export function storeUserKeyForSession(
  *
  * @param userId - The user ID
  */
-export function clearStoredUserKey(userId: string): void {
+export function clearStoredUserKey(userId: string, sessionKey?: string): void {
   const storageKey = `__PROTECTED__${userId}_user_auto`;
 
   const data = readCliData();
+  if (!(storageKey in data)) {
+    return;
+  }
+  // Leave a key that another bwbio run stored in the meantime alone. bw
+  // re-encrypts the entry while it runs, so compare by key, not by value.
+  if (
+    sessionKey !== undefined &&
+    !isEncryptedWithSessionKey(data[storageKey], sessionKey)
+  ) {
+    return;
+  }
   delete data[storageKey];
   writeCliData(data);
 }

@@ -93,6 +93,7 @@ Everything else triggers biometric unlock if the vault is locked.
 | `BWBIO_DEBUG` | Set to `true` for raw IPC message dumps |
 | `BWBIO_IPC_SOCKET_PATH` | Override the IPC socket path (advanced) |
 | `BWBIO_IPC_PROTOCOL` | `auto` (default) tries the SDK IPC protocol used by Desktop 2026.11+ and falls back to the legacy one; `sdk` or `legacy` forces one |
+| `BWBIO_KEEP_SESSION` | Set to `true` to keep the vault unlocked in the CLI after a wrapped command. By default the key is removed when the command exits, so the next command asks for biometrics again |
 
 ## Troubleshooting
 

@@ -2,7 +2,11 @@ import { spawn } from "node:child_process";
 import packageJson from "../package.json";
 import { attemptBiometricUnlock } from "./biometrics";
 import { isPassthroughCommand } from "./passthrough";
-import { generateSessionKey, storeUserKeyForSession } from "./session-storage";
+import {
+  clearStoredUserKey,
+  generateSessionKey,
+  storeUserKeyForSession,
+} from "./session-storage";
 
 function writeLn(s: string): void {
   if (process.env.BW_QUIET !== "true") {
@@ -47,13 +51,33 @@ async function executeBw(args: string[], sessionKey?: string): Promise<number> {
           })
         : spawn(getBwPath(), args, { stdio: "inherit", env });
 
+    // Keep bwbio alive until bw exits so cleanup still runs. Ctrl-C reaches
+    // bw directly through the terminal's process group; forward the rest.
+    const forward = (signal: NodeJS.Signals) => () => {
+      if (signal !== "SIGINT") {
+        child.kill(signal);
+      }
+    };
+    const handlers = (["SIGINT", "SIGTERM", "SIGHUP"] as const).map(
+      (signal) => [signal, forward(signal)] as const,
+    );
+    for (const [signal, handler] of handlers) {
+      process.on(signal, handler);
+    }
+    const done = (code: number) => {
+      for (const [signal, handler] of handlers) {
+        process.off(signal, handler);
+      }
+      resolve(code);
+    };
+
     child.on("error", (err) => {
       console.error(`Failed to execute bw: ${err.message}`);
-      resolve(1);
+      done(1);
     });
 
     child.on("close", (code) => {
-      resolve(code ?? 0);
+      done(code ?? 0);
     });
   });
 }
@@ -133,8 +157,15 @@ export async function main(args: string[]): Promise<number> {
       return handleUnlock(args, sessionKey);
     }
 
-    // Execute the requested command with the session
-    return executeBw(args, sessionKey);
+    // Execute the requested command with a session that only lives for it,
+    // so the next command asks for biometrics again
+    try {
+      return await executeBw(args, sessionKey);
+    } finally {
+      if (process.env.BWBIO_KEEP_SESSION !== "true") {
+        clearStoredUserKey(result.userId, sessionKey);
+      }
+    }
   }
 
   // Biometric unlock failed or unavailable - fall back to regular bw CLI
